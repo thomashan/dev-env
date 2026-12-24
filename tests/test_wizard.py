@@ -7,11 +7,13 @@ YAML fallback serialization, and non-interactive execution.
 
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+import yaml
 
 from scripts.devenv_wizard import (
     adopt_file,
@@ -546,3 +548,29 @@ def test_wizard_skips_gui_apps_prompt_on_wsl(tmp_path: Path, monkeypatch: pytest
     assert choices["devenv_install_gui_casks"] is False
     saved_choices = load_yaml_fallback(choices_file.read_text(encoding="utf-8"))
     assert saved_choices["devenv_install_gui_casks"] is False
+
+
+def test_wizard_source_parses_under_python_310() -> None:
+    """scripts/devenv_wizard.py must parse cleanly under Python 3.10+ (no PEP 701 f-string backslashes)."""
+    wizard_path = Path(__file__).resolve().parent.parent / "scripts" / "devenv_wizard.py"
+    wizard_src = wizard_path.read_text(encoding="utf-8")
+    tree = ast.parse(wizard_src, filename="scripts/devenv_wizard.py", feature_version=(3, 10))
+    assert isinstance(tree, ast.Module)
+
+
+def test_dump_yaml_fallback_nested_dicts_and_lists() -> None:
+    """dump_yaml_fallback serializes nested non-empty dicts and lists into valid round-trippable YAML."""
+    data = {
+        "devenv_pkg_backend": "apt",
+        "devenv_nested": {
+            "inner_dict": {"nvim": "kickstart", "enabled": True},
+            "inner_list": ["bash", "fish", "zsh"],
+            "empty_dict": {},
+            "empty_list": [],
+            "scalar": "hello world",
+        },
+        "devenv_stow_packages": ["bash", "nvim-kickstart"],
+    }
+    rendered = dump_yaml_fallback(data)
+    parsed = yaml.safe_load(rendered)
+    assert parsed == data
