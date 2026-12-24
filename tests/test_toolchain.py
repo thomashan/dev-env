@@ -474,3 +474,13 @@ def test_homebrew_module_tasks_pass_dirname_to_path() -> None:
                         f"devenv_brew_bin | dirname to path, got {path_param!r}"
                     )
     assert checked_count == 7, f"Expected 7 community.general.homebrew* tasks across roles, found {checked_count}"
+
+
+def test_makefile_check_and_bootstrap_verify_ansible_version() -> None:
+    """Makefile check and bootstrap targets verify ansible-playbook --version alongside executable bit."""
+    makefile = read(REPO_ROOT / "Makefile")
+    check_target = makefile.split("\ncheck:")[1].split("\nbootstrap:")[0]
+    bootstrap_target = makefile.split("\nbootstrap:")[1].split("\nconfigure:")[0]
+    assert '[ -x "$(PB)" ] && "$(PB)" --version >/dev/null 2>&1' in check_target
+    assert '[ -x "$(PB)" ] && "$(PB)" --version >/dev/null 2>&1' in bootstrap_target
+    assert 'test -x "$(PB)" && "$(PB)" --version >/dev/null 2>&1' in bootstrap_target

@@ -68,9 +68,8 @@ def dump_yaml_fallback(data: dict[str, Any]) -> str:
                 for k, sub_v in v.items():
                     val_lines = _dump_val(sub_v, indent + 2)
                     if isinstance(sub_v, (dict, list)) and sub_v:
-                        res.append(
-                            f"\n{pad}{k}:{val_lines[0] if val_lines[0].startswith('\n') else ' ' + val_lines[0]}"
-                        )
+                        prefix = "" if val_lines[0].startswith("\n") else " "
+                        res.append(f"\n{pad}{k}:{prefix}{val_lines[0]}")
                         for sub in val_lines[1:]:
                             res.append(f"{sub}")
                     else:

@@ -140,7 +140,7 @@ check:
 	printf "%-26s " "conda"; \
 	if command -v conda >/dev/null 2>&1 || [ -x "$(CONDA)" ]; then conda_bin="$$(command -v conda 2>/dev/null || echo "$(CONDA)")"; conda_ver=$$("$$conda_bin" --version 2>/dev/null | head -1); echo "ok ($$conda_ver)"; else echo "will be installed by make bootstrap"; warn=$$((warn+1)); fi; \
 	printf "%-26s " "ansible-core"; \
-	if [ -x "$(PB)" ]; then echo "ok"; else echo "will be installed by make bootstrap"; warn=$$((warn+1)); fi; \
+	if [ -x "$(PB)" ] && "$(PB)" --version >/dev/null 2>&1; then echo "ok"; else echo "will be installed by make bootstrap"; warn=$$((warn+1)); fi; \
 	printf "%-26s " "community.general"; \
 	if ls "$(COLLECTIONS)/ansible_collections/community/general" >/dev/null 2>&1; then echo "ok"; else echo "will be installed by make bootstrap"; warn=$$((warn+1)); fi; \
 	echo ""; \
@@ -200,13 +200,13 @@ bootstrap:
 			fi; \
 		done; \
 	fi
-	@if [ -x "$(PB)" ]; then \
+	@if [ -x "$(PB)" ] && "$(PB)" --version >/dev/null 2>&1; then \
 		echo "Using existing Ansible: $$( "$(PB)" --version 2>/dev/null | head -1 )"; \
 	else \
 		"$(CONDA)" install -y -c conda-forge --override-channels ansible-core ansible-lint pyyaml || exit 1; \
 	fi
 	@mkdir -p "$(DEVENV_HOME)" "$(COLLECTIONS)"
-	@test -x "$(PB)" || { echo "bootstrap: $(PB) is missing or not executable"; exit 1; }
+	@test -x "$(PB)" && "$(PB)" --version >/dev/null 2>&1 || { echo "bootstrap: $(PB) is missing, not executable, or failed --version"; exit 1; }
 	@if [ -d "$(COLLECTIONS)/ansible_collections/community/general" ]; then \
 		echo "Ansible collections: ok (already installed in $(COLLECTIONS))"; \
 	else \
