@@ -333,7 +333,9 @@ def test_converge_prompts_for_become_password_on_a_terminal() -> None:
     assert "IS_TTY" in src, "make must detect whether stdin is a terminal"
     assert "$(shell [ -t 0 ] && echo 1)" in src, "the terminal probe must test stdin"
     converge = src.split("\nconverge:\n", 1)[1].split("\n", 1)[0]
-    assert "--ask-become-pass" in converge, "converge must prompt for the become password on a terminal"
+    assert "$(AUTO_BECOME_FLAG)" in converge, "converge must add the auto-prompt flag through the suppressible variable"
+    assert "BECOME_PASS_SUPPLIED" in src, "make must detect a supplied become password and stop auto-prompting"
+    assert "--ask-become-pass" in src, "the auto-prompt flag must still exist for terminals without a supplied password"
     assert "export DEVENV_BECOME_PROMPT" in src, "make must mark runs that asked for a become password"
     bootstrap = read(REPO_ROOT / "ansible" / "roles" / "bootstrap" / "tasks" / "main.yml")
     assert "ansible_become_pass is not defined" in bootstrap, (
