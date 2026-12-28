@@ -313,6 +313,15 @@ def test_homebrew_role_turns_sudo_blocked_gui_casks_into_manual_instructions() -
     assert "result.msg | default" in src, "non-sudo failures must still surface their original message"
 
 
+def test_bootstrap_role_preflights_home_ownership_and_privileged_sudo() -> None:
+    """Bootstrap must refuse early on unwritable home dirs and on password sudo the play needs root for."""
+    src = read(REPO_ROOT / "ansible" / "roles" / "bootstrap" / "tasks" / "main.yml")
+    assert "devenv_unwritable_home_scan" in src, "bootstrap must scan home write roots for ownership drift"
+    assert "sudo chown -R" in src, "the ownership failure must carry the exact chown command"
+    assert "sudo -n true" in src, "bootstrap must probe non-interactive sudo before roles need root"
+    assert "--ask-become-pass" in src, "the sudo failure must name the flag that supplies the password"
+
+
 def test_ansible_static_task_hygiene() -> None:
     """Every task across all roles and unlink.yml obeys command, check_mode, and APT module hygiene."""
     task_sources: list[tuple[str, list[dict]]] = []
