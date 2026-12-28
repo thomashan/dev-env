@@ -293,6 +293,15 @@ def test_bootstrap_defines_devenv_is_wsl() -> None:
     assert any("wsl: {{ devenv_is_wsl }}" in line for line in msgs)
 
 
+def test_homebrew_role_turns_sudo_blocked_gui_casks_into_manual_instructions() -> None:
+    """A GUI cask blocked by sudo must fail with the manual brew command, not brew's raw sudo error."""
+    src = read(REPO_ROOT / "ansible" / "roles" / "homebrew" / "tasks" / "main.yml")
+    assert "failed_when:" in src, "the GUI cask task must let sudo-blocked items through"
+    assert "terminal is required" in src, "sudo-block detection must name the no-TTY failure"
+    assert "devenv_sudo_blocked_casks" in src, "blocked casks must be collected for the report"
+    assert "brew install --cask" in src, "the report must carry the manual install command"
+
+
 def test_ansible_static_task_hygiene() -> None:
     """Every task across all roles and unlink.yml obeys command, check_mode, and APT module hygiene."""
     task_sources: list[tuple[str, list[dict]]] = []

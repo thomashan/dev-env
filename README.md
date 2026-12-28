@@ -244,7 +244,10 @@ All 25 plugins managed via `vim.pack` and locked to explicit commit hashes (**Ed
 ### 6. GUI Applications & Purged Unmanaged Packages
 
 - **macOS GUI Casks (`devenv_casks`):** `docker-desktop`, `ghostty`, `warp` — installed when
-  `devenv_install_gui_casks: true`.
+  `devenv_install_gui_casks: true`. Casks whose post-install step links CLI tools with `sudo` (currently
+  `docker-desktop`) cannot be installed by Ansible: sudo cannot prompt for a password from its subprocess. The converge
+  fails with the exact manual command; run `brew install --cask docker-desktop` in a terminal once, then re-run
+  `make install`.
 - **Linux GUI Terminals (`devenv_linux_gui_apps`):** `ghostty`, `warp` (`warp-terminal`) — installed via APT repository
   (Warp) and native apt / snap / Ubuntu PPA fallback (Ghostty) when `devenv_install_gui_casks: true` on Debian/Ubuntu
   systems.
