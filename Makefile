@@ -73,6 +73,9 @@ endif
 
 export DEVENV_BECOME_PROMPT := $(if $(or $(filter 1,$(IS_TTY)),$(filter --ask-become-pass -K,$(ANSIBLE_EXTRA))),1,)
 
+BECOME_PASS_SUPPLIED := $(if $(or $(ANSIBLE_BECOME_PASS),$(filter ansible_become_pass%,$(ANSIBLE_EXTRA))),1,)
+AUTO_BECOME_FLAG    := $(if $(and $(filter 1,$(IS_TTY)),$(filter 1,$(BECOME_PASS_SUPPLIED))),,$(if $(filter 1,$(IS_TTY)),--ask-become-pass,))
+
 # --- refuse to run under a non-GNU make, before any target executes ---------
 ifeq ($(origin MAKE_VERSION),undefined)
 $(error dev-env requires Homebrew (macOS) or apt (Debian/Ubuntu). If make is not installed yet, install it via 'brew install make' (or xcode-select --install) on macOS or 'sudo apt install -y make' on Linux before running make install)
@@ -261,10 +264,10 @@ install: check
 	@$(MAKE) converge
 
 converge:
-	@$(ANSIBLE_ENV) "$(PB)" "$(SITE)" --diff $(ANSIBLE_EXTRA) $(if $(filter 1,$(IS_TTY)),--ask-become-pass)
+	@$(ANSIBLE_ENV) "$(PB)" "$(SITE)" --diff $(ANSIBLE_EXTRA) $(AUTO_BECOME_FLAG)
 
 check-mode:
-	@$(ANSIBLE_ENV) "$(PB)" "$(SITE)" --check --diff $(ANSIBLE_EXTRA) $(if $(filter 1,$(IS_TTY)),--ask-become-pass)
+	@$(ANSIBLE_ENV) "$(PB)" "$(SITE)" --check --diff $(ANSIBLE_EXTRA) $(AUTO_BECOME_FLAG)
 
 check-syntax:
 	@$(ANSIBLE_ENV) "$(PB)" "$(SITE)" --syntax-check $(ANSIBLE_EXTRA)
