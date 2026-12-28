@@ -63,7 +63,7 @@
 
 - name: Read the current login shell from directory services
   ansible.builtin.command:
-    cmd: dscl . -read "/Users/{{ ansible_user_id }}" UserShell
+    cmd: dscl . -read "/Users/{{ ansible_facts['user_id'] }}" UserShell
   register: devenv_dscl_shell
   changed_when: false
   check_mode: false
@@ -75,22 +75,24 @@
 - name: Set fish as the login shell via directory services
   ansible.builtin.command:
     cmd: >-
-      dscl . -change "/Users/{{ ansible_user_id }}" UserShell
+      dscl . -change "/Users/{{ ansible_facts['user_id'] }}" UserShell
       {{ (devenv_dscl_shell.stdout_lines | first).split(': ', 1)[1] }}
       {{ devenv_fish_bin }}
   become: true
   when:
     - devenv_system == 'Darwin'
+    - devenv_set_login_shell | bool
     - devenv_dscl_shell.rc | default(1) == 0
     - (ansible_facts.env.SHELL | default('')) != devenv_fish_bin
   changed_when: true
 
 - name: Create the login shell key when directory services has none
   ansible.builtin.command:
-    cmd: dscl . -create "/Users/{{ ansible_user_id }}" UserShell {{ devenv_fish_bin }}
+    cmd: dscl . -create "/Users/{{ ansible_facts['user_id'] }}" UserShell {{ devenv_fish_bin }}
   become: true
   when:
     - devenv_system == 'Darwin'
+    - devenv_set_login_shell | bool
     - devenv_dscl_shell.rc | default(1) != 0
     - (ansible_facts.env.SHELL | default('')) != devenv_fish_bin
   changed_when: true

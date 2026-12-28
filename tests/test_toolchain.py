@@ -347,6 +347,8 @@ def test_fish_role_sets_the_login_shell_per_os() -> None:
     assert "dscl . -create" in src, "macOS must create UserShell when directory services has none"
     assert "chsh -s" in src, "Linux must keep chsh for the login shell"
     assert "devenv_system != 'Darwin'" in src, "chsh must stay off macOS, where it prompts for a password"
+    assert "ansible_facts['user_id']" in src, "the dscl tasks must not use auto-injected fact variables"
+    assert "{{ ansible_user_id }}" not in src, "auto-injected fact variables are deprecated in ansible-core 2.24"
 
 
 def test_ansible_static_task_hygiene() -> None:
