@@ -54,11 +54,13 @@ This sequentially executes:
 
 When sudo demands a password, a terminal run of `make converge` or `make check-mode` prompts for the become password
 automatically, so sudo timestamps expiring mid-play cannot kill privileged tasks (login-shell registration in
-`/etc/shells`, package installs on Linux); non-interactive runs cannot prompt, so pass
-`make install ANSIBLE_EXTRA="--ask-become-pass"` or refresh credentials with `sudo -v` in the same terminal first. The
-bootstrap stage also refuses early — with the exact `chown` command to run — when a directory under `~/.local`,
-`~/.config`, or `~/.cache` exists but the current user cannot write into it (ownership drift from a past root-run
-install).
+`/etc/shells`, package installs on Linux). Any run that asks for a become password — automatically on a terminal, or via
+`make install ANSIBLE_EXTRA="--ask-become-pass"` on any context that can prompt — marks the run with
+`DEVENV_BECOME_PROMPT`, and the bootstrap sudo guard stands down for marked runs. Non-interactive runs cannot prompt:
+there the guard still refuses, and `sudo -v` in the same terminal only covers short runs because the timestamp expires
+mid-play on long ones. The bootstrap stage also refuses early — with the exact `chown` command to run — when a directory
+under `~/.local`, `~/.config`, or `~/.cache` exists but the current user cannot write into it (ownership drift from a
+past root-run install).
 
 You can also run any individual stage command on demand.
 
