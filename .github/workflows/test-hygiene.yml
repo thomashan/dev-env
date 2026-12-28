@@ -51,7 +51,14 @@ jobs:
         run: npx --yes prettier@3 --check "**/*.md"
 
       - name: Install Ansible collections
-        run: uv run ansible-galaxy collection install -r ansible/requirements.yml
+        run: |
+          uv run ansible-galaxy collection install -r ansible/requirements.yml || {
+            echo "Galaxy unreachable; installing collections from git sources."
+            uv run python scripts/install_collections_from_git.py \
+              --requirements ansible/requirements.yml \
+              --collections-path "$HOME/.local/share/dev-env/collections" \
+              --galaxy "$PWD/.venv/bin/ansible-galaxy"
+          }
 
       - name: Run Ansible-lint
         run: uv run --extra test ansible-lint
