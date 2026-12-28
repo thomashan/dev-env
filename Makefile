@@ -47,6 +47,7 @@ CONDA_DIR   ?= $(shell if [ -x "$(CONDA)" ]; then base=$$("$(CONDA)" info --base
 	else echo "$(HOME)/miniforge3"; fi)
 DEVENV_HOME := $(HOME)/.local/share/dev-env
 COLLECTIONS := $(DEVENV_HOME)/collections
+IS_TTY      := $(shell [ -t 0 ] && echo 1)
 PB          := $(shell if [ -x "$(CONDA_DIR)/bin/ansible-playbook" ]; then echo "$(CONDA_DIR)/bin/ansible-playbook"; \
 	elif command -v ansible-playbook >/dev/null 2>&1; then command -v ansible-playbook; \
 	else echo "$(CONDA_DIR)/bin/ansible-playbook"; fi)
@@ -258,10 +259,10 @@ install: check
 	@$(MAKE) converge
 
 converge:
-	@$(ANSIBLE_ENV) "$(PB)" "$(SITE)" --diff $(ANSIBLE_EXTRA)
+	@$(ANSIBLE_ENV) "$(PB)" "$(SITE)" --diff $(ANSIBLE_EXTRA) $(if $(filter 1,$(IS_TTY)),--ask-become-pass)
 
 check-mode:
-	@$(ANSIBLE_ENV) "$(PB)" "$(SITE)" --check --diff $(ANSIBLE_EXTRA)
+	@$(ANSIBLE_ENV) "$(PB)" "$(SITE)" --check --diff $(ANSIBLE_EXTRA) $(if $(filter 1,$(IS_TTY)),--ask-become-pass)
 
 check-syntax:
 	@$(ANSIBLE_ENV) "$(PB)" "$(SITE)" --syntax-check $(ANSIBLE_EXTRA)

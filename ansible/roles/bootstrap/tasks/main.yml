@@ -16,19 +16,6 @@
            (((ansible_facts.env | default({})).WSL_INTEROP | default('')) | length > 0)
          ) }}
 
-- name: Refuse to converge on home directories the current user cannot write
-  ansible.builtin.fail:
-    msg: |-
-      dev-env writes into your home directory; these existing directories are not
-      writable by the current user, so converge would fail mid-play in whichever
-      role writes there first:
-      {% for path in devenv_unwritable_home_scan.stdout_lines %}
-        {{ path }}
-      {% endfor %}
-      Re-own them once in a terminal, then re-run make install:
-        sudo chown -R {{ ansible_user_id }}:{{ ansible_user_gid }} {{ devenv_unwritable_home_scan.stdout_lines | join(' ') }}
-  when: devenv_unwritable_home_scan.stdout_lines | default([]) | length > 0
-
 # choices.yml is written once by the wizard, so the stow list it carries goes
 # stale whenever the repo grows a new package. Keep the repo's list so it can be
 # merged back in below instead of being silently overwritten by include_vars.
@@ -53,9 +40,9 @@
     cmd: >-
       find {{ ansible_facts.env.HOME }}/.local {{ ansible_facts.env.HOME }}/.config
       {{ ansible_facts.env.HOME }}/.cache -type d ! -exec test -w {} \; -print
-    failed_when: false
   changed_when: false
   check_mode: false
+  failed_when: false
   register: devenv_unwritable_home_scan
 
 - name: Refuse to converge on home directories the current user cannot write
@@ -78,7 +65,9 @@
   check_mode: false
   failed_when: false
   register: devenv_sudo_probe
-  when: devenv_set_login_shell | bool or devenv_become_package_install | bool
+  when:
+    - devenv_set_login_shell | bool or devenv_become_package_install | bool
+    - ansible_become_pass is not defined
 
 - name: Refuse to converge when privileged tasks cannot get root
   ansible.builtin.fail:
@@ -91,7 +80,9 @@
         sudo -v
   when:
     - devenv_set_login_shell | bool or devenv_become_package_install | bool
+    - ansible_become_pass is not defined
     - devenv_sudo_probe.rc | default(1) != 0
+    - ansible_become_pass is not defined
 
 - name: Resolve active variant and inactive packages
   ansible.builtin.set_fact:

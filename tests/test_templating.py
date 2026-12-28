@@ -841,6 +841,9 @@ def test_all_role_and_playbook_jinja_variables_are_defined(
     }
     runtime_vars = {
         "ansible_facts",
+        "ansible_user_id",
+        "ansible_user_gid",
+        "ansible_become_pass",
         "ansible_check_mode",
         "ansible_playbook_python",
         "playbook_dir",
