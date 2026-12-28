@@ -313,6 +313,28 @@ def test_homebrew_role_turns_sudo_blocked_gui_casks_into_manual_instructions() -
     assert "result.msg | default" in src, "non-sudo failures must still surface their original message"
 
 
+def test_bootstrap_role_preflights_home_ownership_and_privileged_sudo() -> None:
+    """Bootstrap must refuse early on unwritable home dirs and on password sudo the play needs root for."""
+    src = read(REPO_ROOT / "ansible" / "roles" / "bootstrap" / "tasks" / "main.yml")
+    assert "devenv_unwritable_home_scan" in src, "bootstrap must scan home write roots for ownership drift"
+    assert "sudo chown -R" in src, "the ownership failure must carry the exact chown command"
+    assert "sudo -n true" in src, "bootstrap must probe non-interactive sudo before roles need root"
+    assert "--ask-become-pass" in src, "the sudo failure must name the flag that supplies the password"
+
+
+def test_converge_prompts_for_become_password_on_a_terminal() -> None:
+    """A terminal converge must pass --ask-become-pass so an expiring sudo timestamp cannot kill become tasks mid-play."""
+    src = read(REPO_ROOT / "Makefile")
+    assert "IS_TTY" in src, "make must detect whether stdin is a terminal"
+    assert "$(shell [ -t 0 ] && echo 1)" in src, "the terminal probe must test stdin"
+    converge = src.split("\nconverge:\n", 1)[1].split("\n", 1)[0]
+    assert "--ask-become-pass" in converge, "converge must prompt for the become password on a terminal"
+    bootstrap = read(REPO_ROOT / "ansible" / "roles" / "bootstrap" / "tasks" / "main.yml")
+    assert "ansible_become_pass is not defined" in bootstrap, (
+        "the sudo probe guard must stand down when a become password was supplied"
+    )
+
+
 def test_ansible_static_task_hygiene() -> None:
     """Every task across all roles and unlink.yml obeys command, check_mode, and APT module hygiene."""
     task_sources: list[tuple[str, list[dict]]] = []
