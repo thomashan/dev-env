@@ -322,6 +322,7 @@ def test_bootstrap_role_preflights_home_ownership_and_privileged_sudo() -> None:
     assert "while read -r dir" in src, "the scan must test every directory in one shell process"
     assert "-exec test -w" not in src, "per-directory -exec forks stall on large home trees"
     assert "--ask-become-pass" in src, "the sudo failure must name the flag that supplies the password"
+    assert "DEVENV_BECOME_PROMPT" in src, "the guard must stand down when the run asked for a become password"
 
 
 def test_converge_prompts_for_become_password_on_a_terminal() -> None:
@@ -331,6 +332,7 @@ def test_converge_prompts_for_become_password_on_a_terminal() -> None:
     assert "$(shell [ -t 0 ] && echo 1)" in src, "the terminal probe must test stdin"
     converge = src.split("\nconverge:\n", 1)[1].split("\n", 1)[0]
     assert "--ask-become-pass" in converge, "converge must prompt for the become password on a terminal"
+    assert "export DEVENV_BECOME_PROMPT" in src, "make must mark runs that asked for a become password"
     bootstrap = read(REPO_ROOT / "ansible" / "roles" / "bootstrap" / "tasks" / "main.yml")
     assert "ansible_become_pass is not defined" in bootstrap, (
         "the sudo probe guard must stand down when a become password was supplied"

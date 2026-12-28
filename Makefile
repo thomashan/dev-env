@@ -71,6 +71,8 @@ else
 ANSIBLE_EXTRA ?=
 endif
 
+export DEVENV_BECOME_PROMPT := $(if $(or $(filter 1,$(IS_TTY)),$(filter --ask-become-pass -K,$(ANSIBLE_EXTRA))),1,)
+
 # --- refuse to run under a non-GNU make, before any target executes ---------
 ifeq ($(origin MAKE_VERSION),undefined)
 $(error dev-env requires Homebrew (macOS) or apt (Debian/Ubuntu). If make is not installed yet, install it via 'brew install make' (or xcode-select --install) on macOS or 'sudo apt install -y make' on Linux before running make install)
