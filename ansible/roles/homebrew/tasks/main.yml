@@ -81,27 +81,21 @@
     - devenv_casks | length > 0
   register: devenv_gui_cask_results
   # Casks that link CLI tools into /usr/local/bin invoke sudo, which cannot prompt for a
-  # password from an Ansible subprocess. Those items are let through to the reporting task
-  # below so the run fails with the manual command instead of brew's raw sudo error;
-  # every other failure mode still aborts here natively.
-  failed_when: >-
-    not (item.failed | default(false)
-         and "sudo" in (item.msg | default(""))
-         and "terminal is required" in (item.msg | default("")))
+  # password from an Ansible subprocess. Failures are recorded here and classified by the
+  # report task below, so the run fails with the manual install command instead of brew's
+  # raw sudo error; other failure modes are reported with their original message.
+  failed_when: false
 
-- name: Collect GUI casks blocked by sudo
-  ansible.builtin.set_fact:
-    # Any item still marked failed here failed for the sudo reason above; every other
-    # failure mode already aborted the play in the install task.
-    devenv_sudo_blocked_casks: "{{ devenv_gui_cask_results.results | default([]) | selectattr('failed') | map(attribute='item') | list }}"
-
-- name: Report GUI casks blocked by sudo
+- name: Report GUI cask install failures
   ansible.builtin.fail:
     msg: |-
-      GUI casks whose post-install step links CLI tools with sudo cannot be installed
-      by Ansible: sudo cannot prompt for a password without a terminal. Install them
-      once in a terminal, then re-run make install:
-      {% for cask in devenv_sudo_blocked_casks %}
-        brew install --cask {{ cask }}
+      {% for result in (devenv_gui_cask_results.results | default([])) %}
+      {% if result.failed and 'terminal is required' in (result.msg | default('')) %}
+      GUI cask {{ result.item }} links CLI tools with sudo, which Ansible cannot prompt
+      for. Run once in a terminal, then re-run make install:
+        brew install --cask {{ result.item }}
+      {% elif result.failed %}
+      GUI cask {{ result.item }} failed: {{ result.msg | default('') }}
+      {% endif %}
       {% endfor %}
-  when: devenv_sudo_blocked_casks | length > 0
+  when: (devenv_gui_cask_results.results | default([])) | selectattr('failed') | list | length > 0
