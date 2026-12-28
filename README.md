@@ -58,9 +58,9 @@ automatically, so sudo timestamps expiring mid-play cannot kill privileged tasks
 `make install ANSIBLE_EXTRA="--ask-become-pass"` on any context that can prompt — marks the run with
 `DEVENV_BECOME_PROMPT`, and the bootstrap sudo guard stands down for marked runs. Non-interactive runs cannot prompt:
 there the guard still refuses, and the password must arrive from `ANSIBLE_BECOME_PASS` (or a NOPASSWD sudoers entry),
-never from a file in the repository. The bootstrap stage also refuses early — with the exact `chown` command to run — when a directory
-under `~/.local`, `~/.config`, or `~/.cache` exists but the current user cannot write into it (ownership drift from a
-past root-run install).
+never from a file in the repository. The bootstrap stage also refuses early — with the exact `chown` command to run —
+when a directory under `~/.local`, `~/.config`, or `~/.cache` exists but the current user cannot write into it
+(ownership drift from a past root-run install).
 
 You can also run any individual stage command on demand.
 
