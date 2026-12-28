@@ -79,3 +79,24 @@
   when:
     - devenv_install_gui_casks | bool
     - devenv_casks | length > 0
+  register: devenv_gui_cask_results
+  # Casks that link CLI tools into /usr/local/bin invoke sudo, which cannot prompt for a
+  # password from an Ansible subprocess. ignore_errors keeps each failure in the register
+  # so the report task below can classify it: sudo-blocked casks print the manual install
+  # command, other failure modes keep their original message. (failed_when would erase the
+  # per-item failed flag and hide the failure from the register entirely.)
+  ignore_errors: true
+
+- name: Report GUI cask install failures
+  ansible.builtin.fail:
+    msg: |-
+      {% for result in (devenv_gui_cask_results.results | default([])) %}
+      {% if result.failed and 'terminal is required' in (result.msg | default('')) %}
+      GUI cask {{ result.item }} links CLI tools with sudo, which Ansible cannot prompt
+      for. Run once in a terminal, then re-run make install:
+        brew install --cask {{ result.item }}
+      {% elif result.failed %}
+      GUI cask {{ result.item }} failed: {{ result.msg | default('') }}
+      {% endif %}
+      {% endfor %}
+  when: (devenv_gui_cask_results.results | default([])) | selectattr('failed') | list | length > 0
