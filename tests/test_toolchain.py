@@ -319,6 +319,8 @@ def test_bootstrap_role_preflights_home_ownership_and_privileged_sudo() -> None:
     assert "devenv_unwritable_home_scan" in src, "bootstrap must scan home write roots for ownership drift"
     assert "sudo chown -R" in src, "the ownership failure must carry the exact chown command"
     assert "sudo -n true" in src, "bootstrap must probe non-interactive sudo before roles need root"
+    assert "while read -r dir" in src, "the scan must test every directory in one shell process"
+    assert "-exec test -w" not in src, "per-directory -exec forks stall on large home trees"
     assert "--ask-become-pass" in src, "the sudo failure must name the flag that supplies the password"
 
 
