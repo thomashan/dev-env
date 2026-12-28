@@ -339,6 +339,16 @@ def test_converge_prompts_for_become_password_on_a_terminal() -> None:
     )
 
 
+def test_fish_role_sets_the_login_shell_per_os() -> None:
+    """macOS chsh prompts for the user's password even as root, so macOS writes directory services instead; Linux keeps chsh."""
+    src = read(REPO_ROOT / "ansible" / "roles" / "fish" / "tasks" / "main.yml")
+    assert "dscl . -read" in src, "macOS must read the current UserShell before changing it"
+    assert "dscl . -change" in src, "macOS must change UserShell through directory services as root"
+    assert "dscl . -create" in src, "macOS must create UserShell when directory services has none"
+    assert "chsh -s" in src, "Linux must keep chsh for the login shell"
+    assert "devenv_system != 'Darwin'" in src, "chsh must stay off macOS, where it prompts for a password"
+
+
 def test_ansible_static_task_hygiene() -> None:
     """Every task across all roles and unlink.yml obeys command, check_mode, and APT module hygiene."""
     task_sources: list[tuple[str, list[dict]]] = []
