@@ -36,10 +36,10 @@
 # Ownership drift and missing sudo credentials both surface mid-play in whichever
 # role writes first; fail here instead, while the fix is still a single command.
 - name: Scan home write roots for directories the current user cannot write
-  ansible.builtin.command:
+  ansible.builtin.shell:
     cmd: >-
       find {{ ansible_facts.env.HOME }}/.local {{ ansible_facts.env.HOME }}/.config
-      {{ ansible_facts.env.HOME }}/.cache -type d ! -exec test -w {} \; -print
+      {{ ansible_facts.env.HOME }}/.cache -type d 2>/dev/null | while read -r dir; do [ -w "$dir" ] || echo "$dir"; done
   changed_when: false
   check_mode: false
   failed_when: false
