@@ -121,10 +121,10 @@
     msg: |-
       This converge runs privileged tasks (login-shell registration in /etc/shells and,
       on Linux, package installs), but sudo demands a password that Ansible cannot
-      provide non-interactively. Re-run with:
-        make install ANSIBLE_EXTRA="--ask-become-pass"
-      or refresh sudo credentials in the same terminal first, then re-run:
-        sudo -v
+      provide non-interactively. Supply the become password for this run:
+        unattended: ANSIBLE_BECOME_PASS=<password> make install
+        terminal:   make install ANSIBLE_EXTRA="--ask-become-pass" prompts once
+      The password lives only in that run; nothing is written to disk.
   when:
     - devenv_set_login_shell | bool or devenv_become_package_install | bool
     - devenv_sudo_probe.rc | default(1) != 0
