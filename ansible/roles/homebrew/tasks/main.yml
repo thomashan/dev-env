@@ -81,10 +81,11 @@
     - devenv_casks | length > 0
   register: devenv_gui_cask_results
   # Casks that link CLI tools into /usr/local/bin invoke sudo, which cannot prompt for a
-  # password from an Ansible subprocess. Failures are recorded here and classified by the
-  # report task below, so the run fails with the manual install command instead of brew's
-  # raw sudo error; other failure modes are reported with their original message.
-  failed_when: false
+  # password from an Ansible subprocess. ignore_errors keeps each failure in the register
+  # so the report task below can classify it: sudo-blocked casks print the manual install
+  # command, other failure modes keep their original message. (failed_when would erase the
+  # per-item failed flag and hide the failure from the register entirely.)
+  ignore_errors: true
 
 - name: Report GUI cask install failures
   ansible.builtin.fail:

@@ -296,7 +296,7 @@ def test_bootstrap_defines_devenv_is_wsl() -> None:
 def test_homebrew_role_turns_sudo_blocked_gui_casks_into_manual_instructions() -> None:
     """A GUI cask blocked by sudo must fail with the manual brew command, not brew's raw sudo error."""
     src = read(REPO_ROOT / "ansible" / "roles" / "homebrew" / "tasks" / "main.yml")
-    assert "failed_when: false" in src, "the GUI cask task must record failures for the report task"
+    assert "ignore_errors: true" in src, "the GUI cask task must record failures for the report task"
     assert "terminal is required" in src, "sudo-block detection must name the no-TTY failure"
     assert "brew install --cask" in src, "the report must carry the manual install command"
     assert "result.msg | default" in src, "non-sudo failures must still surface their original message"
