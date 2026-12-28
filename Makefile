@@ -210,8 +210,30 @@ bootstrap:
 	@if [ -d "$(COLLECTIONS)/ansible_collections/community/general" ]; then \
 		echo "Ansible collections: ok (already installed in $(COLLECTIONS))"; \
 	else \
-		ANSIBLE_CONFIG="$(SELF_DIR)/ansible.cfg" ANSIBLE_COLLECTIONS_PATH="$(COLLECTIONS)" ANSIBLE_COLLECTIONS_SCAN_SYS_PATH=False "$(GALAXY)" collection install \
-			-p "$(COLLECTIONS)" -r "$(SELF_DIR)/ansible/requirements.yml" || exit 1; \
+		collections_installed=0; \
+		for attempt in 1 2 3; do \
+			if ANSIBLE_CONFIG="$(SELF_DIR)/ansible.cfg" ANSIBLE_COLLECTIONS_PATH="$(COLLECTIONS)" ANSIBLE_COLLECTIONS_SCAN_SYS_PATH=False \
+				"$(GALAXY)" collection install -p "$(COLLECTIONS)" -r "$(SELF_DIR)/ansible/requirements.yml"; then \
+				collections_installed=1; \
+				break; \
+			fi; \
+			echo "Galaxy collection install failed (attempt $$attempt): Galaxy may be unreachable."; \
+			if [ $$attempt -lt 3 ]; then echo "Retrying in $$((attempt * 10))s..."; sleep $$((attempt * 10)); fi; \
+		done; \
+		if [ $$collections_installed -eq 0 ]; then \
+			echo "Installing collections from git sources instead."; \
+			if [ -x "$(CONDA_DIR)/bin/python3" ]; then \
+				"$(CONDA_DIR)/bin/python3" "$(SELF_DIR)/scripts/install_collections_from_git.py" \
+					--requirements "$(SELF_DIR)/ansible/requirements.yml" \
+					--collections-path "$(COLLECTIONS)" \
+					--galaxy "$(GALAXY)" || exit 1; \
+			else \
+				python3 "$(SELF_DIR)/scripts/install_collections_from_git.py" \
+					--requirements "$(SELF_DIR)/ansible/requirements.yml" \
+					--collections-path "$(COLLECTIONS)" \
+					--galaxy "$(GALAXY)" || exit 1; \
+			fi; \
+		fi; \
 	fi
 	@echo "Ansible: $$( "$(PB)" --version 2>/dev/null | head -1 )"
 ifeq ($(MAKECMDGOALS),bootstrap)

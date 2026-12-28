@@ -43,7 +43,8 @@ This sequentially executes:
 
 1. `make check`: Verifies system prerequisites (`GNU Make`, `OS`, `brew`, `apt`, `conda`, `Ansible`).
 2. `make bootstrap`: Detects existing Conda or installs it via Homebrew (`miniforge` cask on macOS, `micromamba` on
-   Linux), then provisions Python 3.13, Ansible, and required collections.
+   Linux), then provisions Python 3.13, Ansible, and required collections. Collections install through Ansible Galaxy
+   with retries; when Galaxy is unreachable they install from their GitHub sources instead.
 3. `make configure`: Launches the interactive host wizard on fresh checkouts to configure variants and resolve dotfile
    conflicts.
 4. `make converge`: Executes Ansible playbook convergence (`brew` on macOS, `apt` on Linux).
@@ -58,7 +59,7 @@ The environment enforces a pure `make -> conda -> ansible` toolchain hierarchy:
 
 ```mermaid
 flowchart TD
-    A["Prerequisite: System Package Manager<br/>- brew (macOS & Linux) and apt (Linux)<br/>- Installs GNU Make (>= 3.81) and git if absent"] --> B["Step 1: make bootstrap<br/>- Detect existing Conda (command -v conda / conda info --base)<br/>- If absent, bootstrap Conda via brew (miniforge cask on macOS, micromamba on Linux)<br/>- Conda provisions: python=3.13, ansible-core, ansible-lint, pyyaml<br/>- Install Ansible collection: community.general"]
+    A["Prerequisite: System Package Manager<br/>- brew (macOS & Linux) and apt (Linux)<br/>- Installs GNU Make (>= 3.81) and git if absent"] --> B["Step 1: make bootstrap<br/>- Detect existing Conda (command -v conda / conda info --base)<br/>- If absent, bootstrap Conda via brew (miniforge cask on macOS, micromamba on Linux)<br/>- Conda provisions: python=3.13, ansible-core, ansible-lint, pyyaml<br/>- Install collections via Galaxy (3 attempts, then git-source fallback): community.general"]
     B --> C["Step 2: make configure<br/>- Interactive host wizard: scripts/devenv_wizard.py<br/>- Persist user choices to ~/.config/dev-env/choices.yml"]
     C --> D["Step 3: make converge<br/>- Single-backend Ansible Playbook Execution (brew on macOS, apt on Linux):<br/>  1. bootstrap<br/>  2. homebrew<br/>  3. packages (git, curl, stow, etc.)<br/>  4. dotfiles<br/>  5. conda (reuse detected Conda + dev env + uv, ruff, pre-commit)<br/>  6. node<br/>  7. neovim<br/>  8. fish"]
 ```

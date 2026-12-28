@@ -31,6 +31,17 @@ def test_makefile_galaxy_collection_install_isolated() -> None:
     assert "ANSIBLE_COLLECTIONS_SCAN_SYS_PATH=False" in bootstrap_target
 
 
+def test_makefile_bootstrap_retries_galaxy_then_falls_back_to_git() -> None:
+    """Bootstrap retries the Galaxy install, then installs collections from git sources when Galaxy stays down."""
+    makefile = read(REPO_ROOT / "Makefile")
+    bootstrap_target = makefile.split("\nbootstrap:")[1].split("\nconfigure:")[0]
+    assert "for attempt in 1 2 3" in bootstrap_target
+    assert "install_collections_from_git.py" in bootstrap_target
+    assert '--requirements "$(SELF_DIR)/ansible/requirements.yml"' in bootstrap_target
+    assert '--collections-path "$(COLLECTIONS)"' in bootstrap_target
+    assert '--galaxy "$(GALAXY)"' in bootstrap_target
+
+
 def test_ansible_cfg_collections_path_fallback() -> None:
     """ansible.cfg specifies primary and fallback collection directories."""
     ansible_cfg = read(REPO_ROOT / "ansible.cfg")
