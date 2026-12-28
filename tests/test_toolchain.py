@@ -323,6 +323,8 @@ def test_bootstrap_role_preflights_home_ownership_and_privileged_sudo() -> None:
     assert "-exec test -w" not in src, "per-directory -exec forks stall on large home trees"
     assert "--ask-become-pass" in src, "the sudo failure must name the flag that supplies the password"
     assert "DEVENV_BECOME_PROMPT" in src, "the guard must stand down when the run asked for a become password"
+    assert "ANSIBLE_BECOME_PASS" in src, "the sudo refusal must name the unattended become-password path"
+    assert "sudo -v" not in src, "the sudo refusal must not recommend the OS timestamp, which expires mid-play"
 
 
 def test_converge_prompts_for_become_password_on_a_terminal() -> None:
