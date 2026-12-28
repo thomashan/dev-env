@@ -54,7 +54,13 @@ jobs:
       - name: Install Ansible collections
         run: |
           mkdir -p ~/.local/share/dev-env/collections
-          uv run --extra test ansible-galaxy collection install -p ~/.local/share/dev-env/collections -r ansible/requirements.yml
+          uv run --extra test ansible-galaxy collection install -p ~/.local/share/dev-env/collections -r ansible/requirements.yml || {
+            echo "Galaxy unreachable; installing collections from git sources."
+            uv run --extra test python scripts/install_collections_from_git.py \
+              --requirements ansible/requirements.yml \
+              --collections-path "$HOME/.local/share/dev-env/collections" \
+              --galaxy ansible-galaxy
+          }
 
       - name: Validate Ansible playbook syntax
         env:

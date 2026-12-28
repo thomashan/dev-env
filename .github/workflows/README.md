@@ -57,6 +57,8 @@ multi-OS test coverage, static hygiene enforcement, and isolated upstream networ
      ```bash
      uv run ansible-galaxy collection install -r ansible/requirements.yml
      ```
+     When Galaxy is unreachable, the step falls back to `scripts/install_collections_from_git.py`, which installs the
+     collections from their GitHub sources.
   5. **Ansible Playbook Linting:** Runs `uv run --extra test ansible-lint` against `ansible/site.yml` and role
      definitions.
 
