@@ -131,7 +131,7 @@ make nvim-sync      # Sync Neovim plugins at locked revisions
 make fisher         # Sync fish plugins via fisher
 make probe-packages # Package installation dry run for detected OS
 make facts          # Display resolved platform facts and package list
-make login-shell    # Make fish the default login shell (prompts for password)
+make login-shell    # Make fish the default login shell (macOS writes directory services as root; Linux uses chsh)
 make unlink         # Reversible teardown of managed symlinks (CONFIRM=yes)
 make test           # Run unit tests via pytest (manifest & templating invariants)
 make test-all       # Run all tests including network asset checks
