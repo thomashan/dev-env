@@ -7,6 +7,16 @@
   ansible.builtin.set_fact:
     devenv_target_repo_root: "{{ devenv_dotfiles_stage if ansible_connection != 'local' else devenv_repo_root }}"
 
+- name: Create the staging tree on remote managed hosts
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: preserve
+  loop:
+    - "{{ devenv_dotfiles_stage }}/dotfiles"
+    - "{{ devenv_dotfiles_stage }}/ansible/roles/dotfiles/files"
+  when: ansible_connection != "local"
+
 - name: Stage the dotfiles source on remote managed hosts
   ansible.builtin.copy:
     src: "{{ devenv_repo_root }}/dotfiles/"

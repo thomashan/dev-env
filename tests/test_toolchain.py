@@ -49,6 +49,7 @@ def test_fleet_mode_stages_the_dotfiles_source_on_remote_hosts() -> None:
     assert "devenv_target_repo_root" in role, "target-side repo paths must resolve to the staged copy on remote hosts"
     assert 'ansible_connection != "local"' in role, "staging must only happen for non-local connections"
     assert "devenv_dotfiles_stage" in role, "the staging directory must come from the shared vars"
+    assert "Create the staging tree on remote managed hosts" in role, "copy does not create parent directories; the staging tree must exist first"
     makefile = read(REPO_ROOT / "Makefile")
     assert "converge-fleet:" in makefile, "the fleet run must be a first-class target"
     assert '-i "$(DEVENV_FLEET_INVENTORY)"' in makefile, "the fleet target must pass the inventory explicitly"
