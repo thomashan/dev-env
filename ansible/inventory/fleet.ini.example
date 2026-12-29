@@ -1,0 +1,17 @@
+# Fleet inventory example. Copy it to ansible/inventory/fleet.ini, which is
+# gitignored: real hostnames, addresses and machine data must never be
+# committed from this public repo.
+#
+#   cp ansible/inventory/fleet.ini.example ansible/inventory/fleet.ini
+#   ANSIBLE_INVENTORY=ansible/inventory/fleet.ini make converge
+#   ANSIBLE_INVENTORY=ansible/inventory/fleet.ini make converge ANSIBLE_EXTRA="--limit mac-mini"
+#
+# Become password: a terminal run prompts once (--ask-become-pass is added
+# automatically); unattended runs take ANSIBLE_BECOME_PASS=<password>. Never
+# put a password in this file or anywhere in the repository.
+#
+# Per-machine overrides live in ansible/host_vars/<name>.yml; files there are
+# gitignored too unless they end in .example.
+[control]
+# my-mac ansible_host=192.0.2.10 ansible_user=alice
+# my-laptop ansible_host=192.0.2.20 ansible_user=bob

@@ -13,6 +13,13 @@ __pycache__/
 *.retry
 .ansible/
 
+# --- Ansible inventory: real hosts and machine data stay out of this public repo ---
+ansible/inventory/*
+!ansible/inventory/localhost.ini
+!ansible/inventory/fleet.ini.example
+ansible/host_vars/*
+!ansible/host_vars/*.example
+
 # Draft intents (see intents/.gitignore and holon-knowledge/ledger/)
 intents/*.json
 intents/*.yaml
