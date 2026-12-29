@@ -712,3 +712,19 @@ def test_realpath_resolves_only_controller_side_paths() -> None:
                     f"{path.relative_to(REPO_ROOT)}:{number} resolves a managed-host"
                     f" path on the controller: {line.strip()}"
                 )
+
+
+def test_controller_only_files_are_never_read_on_the_managed_host() -> None:
+    for path in sorted((REPO_ROOT / "ansible" / "roles").rglob("*.yml")):
+        doc = yaml.safe_load(path.read_text())
+        for key, value in _walk_keyed(doc):
+            if key == "ansible.builtin.slurp" and isinstance(value, dict):
+                assert "devenv_repo_root" not in str(value.get("src", "")), (
+                    f"{path.relative_to(REPO_ROOT)}: slurp reads on the managed host;"
+                    " repository files must come from the controller via lookup"
+                )
+            if key == "ansible.builtin.include_vars" and isinstance(value, dict):
+                assert "devenv_home" not in str(value.get("file", "")), (
+                    f"{path.relative_to(REPO_ROOT)}: include_vars resolves on the controller;"
+                    " fetch target-side files before loading them"
+                )

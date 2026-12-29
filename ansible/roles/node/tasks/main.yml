@@ -7,14 +7,13 @@
 # priority across all shells.
 
 - name: Read authoritative versions manifest (single source of truth)
-  ansible.builtin.slurp:
-    src: "{{ devenv_repo_root }}/versions.json"
-  register: devenv_versions_raw
+  ansible.builtin.set_fact:
+    devenv_versions_raw: "{{ lookup('file', devenv_repo_root ~ '/versions.json') }}"
 
 - name: Parse the pin from versions.json
   ansible.builtin.set_fact:
-    devenv_node_default_version: "{{ (devenv_versions_raw.content | b64decode | from_json).get('node', '') }}"
-    devenv_node_version: "{{ (devenv_versions_raw.content | b64decode | from_json).get('node', '') }}"
+    devenv_node_default_version: "{{ (devenv_versions_raw | from_json).get('node', '') }}"
+    devenv_node_version: "{{ (devenv_versions_raw | from_json).get('node', '') }}"
 
 - name: Assert a node pin was found
   ansible.builtin.assert:
