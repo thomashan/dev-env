@@ -191,7 +191,6 @@
        if (item.stat.lnk_source | default('')).startswith('/')
        else ((item.item.dest | dirname) ~ '/' ~ (item.stat.lnk_source | default('')))
       ) | normpath != ((devenv_target_repo_root ~ '/' ~ item.item.src) | normpath)
-      )
 
 - name: Inspect legacy tmux XDG symlink
   ansible.builtin.stat:

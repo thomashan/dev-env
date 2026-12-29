@@ -613,12 +613,42 @@ def _walk_strings(node):
             yield from _walk_strings(value)
 
 
+def _walk_keyed(node, key=None):
+    if isinstance(node, dict):
+        for child_key, value in node.items():
+            yield child_key, value
+            yield from _walk_keyed(value, child_key)
+    elif isinstance(node, list):
+        for value in node:
+            if isinstance(value, str):
+                yield key, value
+            yield from _walk_keyed(value, key)
+
+
+RAW_EXPRESSION_KEYS = {"when", "that", "until", "changed_when", "failed_when"}
+
+
 def test_every_jinja_expression_in_the_repo_compiles() -> None:
     import jinja2
 
     env = jinja2.Environment()
+    docs = {}
     for path in sorted((REPO_ROOT / "ansible").rglob("*.yml")):
-        doc = yaml.safe_load(path.read_text())
+        docs[path] = yaml.safe_load(path.read_text())
+    for name in set(
+        filter_name
+        for doc in docs.values()
+        for value in _walk_strings(doc)
+        for filter_name in re.findall(r"\|\s*([a-z_][a-z0-9_]*)", value)
+    ):
+        env.filters.setdefault(name, lambda *args, **kwargs: None)
+    for path, doc in docs.items():
+        for key, value in _walk_keyed(doc):
+            if key in RAW_EXPRESSION_KEYS and isinstance(value, str) and value.strip():
+                try:
+                    env.compile_expression(value)
+                except jinja2.TemplateSyntaxError as exc:
+                    pytest.fail(f"{path.relative_to(REPO_ROOT)} {key}: {exc}")
         for value in _walk_strings(doc):
             if "{{" in value or "{%" in value:
                 try:
