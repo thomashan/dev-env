@@ -23,6 +23,13 @@ def test_fleet_inventory_example_is_public_and_real_inventory_is_ignored() -> No
     assert "ansible_host=" in example, "the example must show the SSH shape of a fleet host"
 
 
+def test_choices_yml_is_fetched_from_the_managed_host() -> None:
+    bootstrap = read(REPO_ROOT / "ansible/roles/bootstrap/tasks/main.yml")
+    assert "ansible.builtin.fetch" in bootstrap, "choices.yml lives on the target and must travel back to the controller"
+    assert 'file: "/tmp/dev-env-fetched/' in bootstrap, "include_vars must load the fetched copy, not the target path"
+    assert 'file: "{{ devenv_home }}/.config/dev-env/choices.yml"' not in bootstrap, "include_vars cannot read a target path on remote hosts"
+
+
 def test_remote_hosts_use_their_own_python_interpreter() -> None:
     all_vars = read(REPO_ROOT / "ansible/group_vars/all.yml")
     assert "ansible_connection == " in all_vars, "remote hosts must not be pinned to the controller's interpreter"
