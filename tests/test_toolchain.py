@@ -23,6 +23,12 @@ def test_fleet_inventory_example_is_public_and_real_inventory_is_ignored() -> No
     assert "ansible_host=" in example, "the example must show the SSH shape of a fleet host"
 
 
+def test_remote_hosts_use_their_own_python_interpreter() -> None:
+    all_vars = read(REPO_ROOT / "ansible/group_vars/all.yml")
+    assert "ansible_connection == " in all_vars, "remote hosts must not be pinned to the controller's interpreter"
+    assert "/usr/bin/python3" in all_vars, "remote hosts need a target-side interpreter"
+
+
 def test_fleet_mode_stages_the_dotfiles_source_on_remote_hosts() -> None:
     role = read(REPO_ROOT / "ansible/roles/dotfiles/tasks/main.yml")
     assert "devenv_target_repo_root" in role, "target-side repo paths must resolve to the staged copy on remote hosts"

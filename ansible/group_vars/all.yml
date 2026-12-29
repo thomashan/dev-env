@@ -1,8 +1,9 @@
 ---
-# Interpreter for the managed host (always localhost). `ansible_playbook_python`
-# is Ansible's documented way to pin the target interpreter to the controller's
-# own, so control node and host can never drift onto conda's python.
-ansible_python_interpreter: "{{ ansible_playbook_python | default('/usr/bin/env python3') }}"
+# Interpreter for the managed host: local hosts pin to the controller's own
+# python so control node and host can never drift onto conda's python; remote
+# hosts use their own /usr/bin/python3, present on macOS (with CLT) and Ubuntu,
+# because the controller's interpreter path does not exist on a remote target.
+ansible_python_interpreter: "{{ ansible_playbook_python if ansible_connection == 'local' else '/usr/bin/python3' }}"
 
 # Home directory, resolved from gathered facts. Used instead of the deprecated
 # `ansible_env.HOME` shorthand (ansible-core 2.21 deprecates ansible_-prefixed
