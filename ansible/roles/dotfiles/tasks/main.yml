@@ -176,8 +176,9 @@
     - item.stat.exists | default(false)
     - item.stat.islnk | default(false)
     - >-
-      (item.stat.lnk_source if (item.stat.lnk_source | default('')).startswith('/')
-       else (item.item.dest | dirname ~ '/' ~ (item.stat.lnk_source | default('')))) | realpath != (devenv_target_repo_root ~ '/' ~ item.item.src) | realpath
+      (((item.stat.lnk_source | default('')) if (item.stat.lnk_source | default('')).startswith('/')
+        else ((item.item.dest | dirname ~ '/' ~ (item.stat.lnk_source | default(''))) | normpath)))
+       != ((devenv_target_repo_root ~ '/' ~ item.item.src) | normpath))
 
 - name: Inspect legacy tmux XDG symlink
   ansible.builtin.stat:
@@ -193,7 +194,7 @@
     - devenv_legacy_tmux_stat.stat.islnk | default(false)
     - >-
       (((devenv_legacy_tmux_stat.stat.lnk_source if (devenv_legacy_tmux_stat.stat.lnk_source | default('')).startswith('/')
-        else (devenv_home ~ '/.config/tmux/' ~ (devenv_legacy_tmux_stat.stat.lnk_source | default('')))) | realpath).startswith(devenv_target_repo_root)) or
+        else ((devenv_home ~ '/.config/tmux/' ~ (devenv_legacy_tmux_stat.stat.lnk_source | default(''))) | normpath)).startswith(devenv_target_repo_root)) or
       ('dotfiles/tmux/.config/tmux/tmux.conf' in (devenv_legacy_tmux_stat.stat.lnk_source | default('')))
 
 - name: Execute GNU Stow to link per-tool dotfiles packages
@@ -228,8 +229,9 @@
     that:
       - item.stat.islnk | default(false)
       - >-
-        (((item.stat.lnk_source if (item.stat.lnk_source | default('')).startswith('/')
-          else (item.item.dest | dirname ~ '/' ~ (item.stat.lnk_source | default('')))) | realpath).startswith(devenv_target_repo_root))
+        (((item.stat.lnk_source | default('')) if (item.stat.lnk_source | default('')).startswith('/')
+          else ((item.item.dest | dirname ~ '/' ~ (item.stat.lnk_source | default(''))) | normpath))
+         ).startswith(devenv_target_repo_root))
     fail_msg: "{{ item.item.dest }} is not a symlink into {{ devenv_target_repo_root }}"
     quiet: true
   loop: "{{ devenv_link_check.results | default([], true) }}"
