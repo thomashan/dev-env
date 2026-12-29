@@ -76,6 +76,8 @@ export DEVENV_BECOME_PROMPT := $(if $(or $(filter 1,$(IS_TTY)),$(filter --ask-be
 BECOME_PASS_SUPPLIED := $(if $(or $(ANSIBLE_BECOME_PASS),$(filter ansible_become_pass%,$(ANSIBLE_EXTRA))),1,)
 AUTO_BECOME_FLAG    := $(if $(and $(filter 1,$(IS_TTY)),$(filter 1,$(BECOME_PASS_SUPPLIED))),,$(if $(filter 1,$(IS_TTY)),--ask-become-pass,))
 
+DEVENV_FLEET_INVENTORY ?= ansible/inventory/fleet.ini
+
 # --- refuse to run under a non-GNU make, before any target executes ---------
 ifeq ($(origin MAKE_VERSION),undefined)
 $(error dev-env requires Homebrew (macOS) or apt (Debian/Ubuntu). If make is not installed yet, install it via 'brew install make' (or xcode-select --install) on macOS or 'sudo apt install -y make' on Linux before running make install)
@@ -99,6 +101,7 @@ help:
 	@printf "  %-16s %s\n" "bootstrap"      "Install Conda, ansible-core, ansible-lint and collections"
 	@printf "  %-16s %s\n" "install"        "check + configure (interactive) + bootstrap + converge"
 	@printf "  %-16s %s\n" "converge"       "ansible-playbook site.yml --diff"
+	@printf "  %-16s %s\n" "converge-fleet" "run the play over the fleet inventory; targets need no checkout"
 	@printf "  %-16s %s\n" "check-mode"     "ansible --check --diff (dry run; needs prior install)"
 	@printf "  %-16s %s\n" "doctor"         "Idempotence probe: dry-run diff plus repo-write check"
 	@echo ""
@@ -265,6 +268,10 @@ install: check
 
 converge:
 	@$(ANSIBLE_ENV) "$(PB)" "$(SITE)" --diff $(ANSIBLE_EXTRA) $(AUTO_BECOME_FLAG)
+
+converge-fleet:
+	@test -f "$(DEVENV_FLEET_INVENTORY)" || { echo "missing $(DEVENV_FLEET_INVENTORY): copy ansible/inventory/fleet.ini.example to it and edit"; exit 1; }
+	@$(ANSIBLE_ENV) "$(PB)" "$(SITE)" -i "$(DEVENV_FLEET_INVENTORY)" --diff $(ANSIBLE_EXTRA) $(AUTO_BECOME_FLAG)
 
 check-mode:
 	@$(ANSIBLE_ENV) "$(PB)" "$(SITE)" --check --diff $(ANSIBLE_EXTRA) $(AUTO_BECOME_FLAG)

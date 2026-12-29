@@ -23,6 +23,18 @@ def test_fleet_inventory_example_is_public_and_real_inventory_is_ignored() -> No
     assert "ansible_host=" in example, "the example must show the SSH shape of a fleet host"
 
 
+def test_fleet_mode_stages_the_dotfiles_source_on_remote_hosts() -> None:
+    role = read(REPO_ROOT / "ansible/roles/dotfiles/tasks/main.yml")
+    assert "devenv_target_repo_root" in role, "target-side repo paths must resolve to the staged copy on remote hosts"
+    assert 'ansible_connection != "local"' in role, "staging must only happen for non-local connections"
+    assert "devenv_dotfiles_stage" in role, "the staging directory must come from the shared vars"
+    makefile = read(REPO_ROOT / "Makefile")
+    assert "converge-fleet:" in makefile, "the fleet run must be a first-class target"
+    assert '-i "$(DEVENV_FLEET_INVENTORY)"' in makefile, "the fleet target must pass the inventory explicitly"
+    all_vars = read(REPO_ROOT / "ansible/group_vars/all.yml")
+    assert "devenv_dotfiles_stage" in all_vars, "the staging directory must be declared in the shared vars"
+
+
 def test_makefile_configure_python_fallback() -> None:
     """Makefile configure target probes Conda python3 then falls back to host python3."""
     makefile = read(REPO_ROOT / "Makefile")

@@ -132,6 +132,9 @@ devenv_holon_subdir: apps/sandbox-executor
 
 # --- conda ------------------------------------------------------------------
 devenv_conda_dir: "{{ devenv_home }}/miniforge3"
+
+# Remote managed hosts receive the dotfiles source here; local hosts stow from the checkout.
+devenv_dotfiles_stage: "{{ devenv_home }}/.local/share/dev-env/dotfiles-source"
 # Upstream tag of the Miniforge installer. 'latest' tracks conda-forge/miniforge;
 # pin a release such as "25.1.0-1" for reproducible rebuilds.
 devenv_conda_release: latest
