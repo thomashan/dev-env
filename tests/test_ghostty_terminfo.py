@@ -150,8 +150,8 @@ def test_dotfiles_terminfo_tasks_hygiene_and_gating() -> None:
         for task in tasks
         if any(token in yaml.safe_dump(task) for token in ("which tic", "infocmp", "xterm-ghostty", ".terminfo"))
     ]
-    assert len(terminfo_tasks) == 6, (
-        f"Expected 6 terminfo tasks in {DOTFILES_TASKS}, found {len(terminfo_tasks)}: "
+    assert len(terminfo_tasks) == 7, (
+        f"Expected 7 terminfo tasks in {DOTFILES_TASKS}, found {len(terminfo_tasks)}: "
         f"{[t.get('name') for t in terminfo_tasks]}"
     )
 
@@ -198,8 +198,8 @@ def test_dotfiles_terminfo_tasks_hygiene_and_gating() -> None:
         assert probe.get("failed_when") is False, f"Probe '{probe.get('name')}' must set failed_when: false"
 
     compile_cmd = str(compile_task["ansible.builtin.command"]["cmd"])
-    assert "{{ devenv_repo_root }}/ansible/roles/dotfiles/files/xterm-ghostty.terminfo" in compile_cmd, (
-        f"Compile task must reference devenv_repo_root terminfo source, got: {compile_cmd}"
+    assert "{{ devenv_target_repo_root }}/ansible/roles/dotfiles/files/xterm-ghostty.terminfo" in compile_cmd, (
+        f"Compile task must read the terminfo source from the managed-host side, got: {compile_cmd}"
     )
     assert compile_task.get("changed_when") is True, "Compile task must set changed_when: true"
     assert any("not ansible_check_mode" in clause for clause in _when_clauses(compile_task)), (

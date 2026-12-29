@@ -9,7 +9,6 @@ exactly as they will during a converge.
 
 from __future__ import annotations
 
-import base64
 import json
 import os
 import shutil
@@ -184,7 +183,7 @@ def test_backend_guard_rejects_the_rest(templar, group_vars, backend):
 def test_node_pin_is_parsed_from_the_real_fish_config(templar):
     """The node pin is parsed from versions.json."""
     text = read(REPO_ROOT / "versions.json")
-    rendered = templar(node_pin_expr(), {"devenv_versions_raw": {"content": base64.b64encode(text.encode())}})
+    rendered = templar(node_pin_expr(), {"devenv_versions_raw": text})
     expected = json.loads(text)["node"]
     assert rendered == expected
     assert "\n" not in rendered and " " not in rendered, f"pin parse leaked surrounding text: {rendered!r}"
@@ -192,7 +191,7 @@ def test_node_pin_is_parsed_from_the_real_fish_config(templar):
 
 def test_node_pin_parse_fails_loudly_when_the_line_moves(templar):
     """If versions.json lacks a node pin, the role must assert rather than install ''."""
-    rendered = templar(node_pin_expr(), {"devenv_versions_raw": {"content": base64.b64encode(b"{}")}})
+    rendered = templar(node_pin_expr(), {"devenv_versions_raw": "{}"})
     guard = task("node", "Assert a node pin was found")["ansible.builtin.assert"]["that"][0]
     assert templar(guard, {"devenv_node_version": rendered}) is False
 
@@ -329,6 +328,7 @@ def test_dotfiles_symlink_assertion_expression(templar):
     repo_root_str = str(REPO_ROOT)
     vars_inside_abs = {
         "devenv_repo_root": repo_root_str,
+        "devenv_target_repo_root": repo_root_str,
         "item": {
             "stat": {"lnk_source": f"{repo_root_str}/dotfiles/tmux"},
             "item": {"dest": "/mock/dest"},
@@ -338,6 +338,7 @@ def test_dotfiles_symlink_assertion_expression(templar):
 
     vars_inside_rel = {
         "devenv_repo_root": repo_root_str,
+        "devenv_target_repo_root": repo_root_str,
         "item": {
             "stat": {"lnk_source": "../tmux"},
             "item": {"dest": f"{repo_root_str}/dotfiles/other/dest"},
@@ -347,6 +348,7 @@ def test_dotfiles_symlink_assertion_expression(templar):
 
     vars_outside_abs = {
         "devenv_repo_root": repo_root_str,
+        "devenv_target_repo_root": repo_root_str,
         "item": {
             "stat": {"lnk_source": "/etc/passwd"},
             "item": {"dest": "/mock/dest"},
@@ -356,6 +358,7 @@ def test_dotfiles_symlink_assertion_expression(templar):
 
     vars_outside_rel = {
         "devenv_repo_root": repo_root_str,
+        "devenv_target_repo_root": repo_root_str,
         "item": {
             "stat": {"lnk_source": "../../../etc/passwd"},
             "item": {"dest": "/tmp/mock/dest"},
@@ -454,7 +457,12 @@ def test_stow_packages_falls_back_without_repo_snapshot(templar):
 def test_bootstrap_snapshots_stow_packages_before_loading_choices():
     names = [t.get("name", "") for t in yaml.safe_load(read(REPO_ROOT / "ansible/roles/bootstrap/tasks/main.yml"))]
     snapshot = names.index("Snapshot repository default stow packages")
-    assert snapshot < names.index("Load choices.yml if present") < names.index("Resolve active stow packages")
+    assert (
+        snapshot
+        < names.index("Fetch choices.yml from the managed host")
+        < names.index("Load the fetched choices.yml")
+        < names.index("Resolve active stow packages")
+    )
     assert task("bootstrap", "Snapshot repository default")["ansible.builtin.set_fact"] == {
         "devenv_repo_stow_packages": "{{ devenv_stow_packages }}"
     }
@@ -846,6 +854,8 @@ def test_all_role_and_playbook_jinja_variables_are_defined(
         "ansible_become_pass",
         "ansible_check_mode",
         "ansible_playbook_python",
+        "inventory_hostname",
+        "ansible_connection",
         "playbook_dir",
         "item",
         "omit",

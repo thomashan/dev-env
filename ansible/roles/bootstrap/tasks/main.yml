@@ -33,6 +33,7 @@
     src: "{{ devenv_home }}/.config/dev-env/choices.yml"
     dest: "/tmp/dev-env-fetched/{{ inventory_hostname }}/choices.yml"
     flat: true
+  check_mode: false
   when: devenv_choices_stat.stat.exists
 
 # include_vars resolves file: on the controller, so a remote host's choices.yml
