@@ -138,6 +138,7 @@
     - devenv_set_login_shell | bool or devenv_become_package_install | bool
     - devenv_sudo_probe.rc | default(1) != 0
     - ansible_become_pass is not defined
+    - lookup("env", "ANSIBLE_BECOME_PASS") | length == 0
     - lookup("env", "DEVENV_BECOME_PROMPT") | length == 0
 
 - name: Fail early on an unsupported package backend

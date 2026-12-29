@@ -71,7 +71,7 @@ else
 ANSIBLE_EXTRA ?=
 endif
 
-export DEVENV_BECOME_PROMPT := $(if $(or $(filter 1,$(IS_TTY)),$(filter --ask-become-pass -K,$(ANSIBLE_EXTRA))),1,)
+export DEVENV_BECOME_PROMPT = $(if $(or $(filter 1,$(IS_TTY)),$(filter --ask-become-pass -K,$(ANSIBLE_EXTRA)),$(filter 1,$(BECOME_PASS_SUPPLIED))),1,)
 
 BECOME_PASS_SUPPLIED := $(if $(or $(ANSIBLE_BECOME_PASS),$(filter ansible_become_pass%,$(ANSIBLE_EXTRA))),1,)
 AUTO_BECOME_FLAG    := $(if $(and $(filter 1,$(IS_TTY)),$(filter 1,$(BECOME_PASS_SUPPLIED))),,$(if $(filter 1,$(IS_TTY)),--ask-become-pass,))

@@ -23,6 +23,14 @@ def test_fleet_inventory_example_is_public_and_real_inventory_is_ignored() -> No
     assert "ansible_host=" in example, "the example must show the SSH shape of a fleet host"
 
 
+def test_become_guard_stands_down_when_password_supplied() -> None:
+    bootstrap = read(REPO_ROOT / "ansible/roles/bootstrap/tasks/main.yml")
+    assert 'lookup("env", "ANSIBLE_BECOME_PASS")' in bootstrap, "the guard must stand down when the become password comes from the environment"
+    makefile = read(REPO_ROOT / "Makefile")
+    marker = next((line for line in makefile.splitlines() if line.startswith("export DEVENV_BECOME_PROMPT")), "")
+    assert "BECOME_PASS_SUPPLIED" in marker, "a run that already supplied a become password must stand the guard down"
+
+
 def test_choices_yml_is_fetched_from_the_managed_host() -> None:
     bootstrap = read(REPO_ROOT / "ansible/roles/bootstrap/tasks/main.yml")
     assert "ansible.builtin.fetch" in bootstrap, "choices.yml lives on the target and must travel back to the controller"
