@@ -31,7 +31,7 @@
   when: ansible_connection != "local"
 
 - name: Locate GNU Stow binary
-  ansible.builtin.command:
+  ansible.builtin.shell:
     cmd: >-
       command -v stow 2>/dev/null && exit 0;
       for candidate in /opt/homebrew/bin/stow /usr/local/bin/stow; do

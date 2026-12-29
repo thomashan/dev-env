@@ -37,6 +37,7 @@ def test_stow_is_resolved_by_absolute_path() -> None:
     assert "/opt/homebrew/bin/stow" in role, "brew-installed stow lives outside the SSH PATH on macOS"
     assert "{{ devenv_stow_path }} --delete" in role, "stow must run by resolved path, not by name"
     assert "{{ devenv_stow_path }} --no-folding --restow" in role, "stow must run by resolved path, not by name"
+    assert "ansible.builtin.shell:" in role, "the locator script needs shell semantics, not argv exec"
 
 
 def test_choices_yml_is_fetched_from_the_managed_host() -> None:
@@ -673,6 +674,22 @@ def _walk_file_module_args(node):
     elif isinstance(node, list):
         for value in node:
             yield from _walk_file_module_args(value)
+
+
+def test_shell_syntax_tasks_use_the_shell_module() -> None:
+    metacharacters = ("&&", "||", ";", "|", "$(", "`", ">", "<")
+    for path in sorted((REPO_ROOT / "ansible").rglob("*.yml")):
+        doc = yaml.safe_load(path.read_text())
+        for key, value in _walk_keyed(doc):
+            if key == "ansible.builtin.command" and isinstance(value, dict):
+                bare = re.sub(r"{{.*?}}", "", str(value.get("cmd", "")), flags=re.DOTALL)
+                bare = re.sub(r"\"[^\"]*\"", "", bare)
+                bare = re.sub(r"'[^']*'", "", bare)
+                hits = [m for m in metacharacters if m in bare]
+                assert not hits, (
+                    f"{path.relative_to(REPO_ROOT)}: command module with shell syntax"
+                    f" {hits} executes argv without a shell; use ansible.builtin.shell"
+                )
 
 
 def test_file_module_modes_are_octal_or_symbolic() -> None:
