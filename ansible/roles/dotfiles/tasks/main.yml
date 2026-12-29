@@ -32,16 +32,25 @@
 
 - name: Locate GNU Stow binary
   ansible.builtin.command:
-    cmd: which stow
+    cmd: >-
+      p="$(command -v stow 2>/dev/null || true)";
+      [ -n "$p" ] || p="$(ls /opt/homebrew/bin/stow /usr/local/bin/stow 2>/dev/null | head -n 1 || true)";
+      [ -n "$p" ] || exit 1;
+      echo "$p"
   register: devenv_stow_bin
   changed_when: false
   failed_when: false
   check_mode: false
 
+- name: Record the resolved stow path
+  ansible.builtin.set_fact:
+    devenv_stow_path: "{{ devenv_stow_bin.stdout | default('') | trim }}"
+
 - name: Assert GNU Stow is available
   ansible.builtin.assert:
     that:
       - devenv_stow_bin.rc == 0
+      - devenv_stow_path | length > 0
     fail_msg: >-
       GNU Stow was not found on PATH. stow is a hard prerequisite for dotfiles
       management. Please install stow via your package manager or run the packages role.
@@ -51,7 +60,7 @@
 - name: Unstow inactive variant packages
   ansible.builtin.command:
     cmd: >-
-      stow --delete -v
+      {{ devenv_stow_path }} --delete -v
       {{ '-n' if ansible_check_mode else '' }}
       -d "{{ devenv_target_repo_root }}/dotfiles"
       -t "{{ devenv_home }}"
@@ -200,7 +209,7 @@
 - name: Execute GNU Stow to link per-tool dotfiles packages
   ansible.builtin.command:
     cmd: >-
-      stow --no-folding --restow -v
+      {{ devenv_stow_path }} --no-folding --restow -v
       {{ '-n' if ansible_check_mode else '' }}
       {{ devenv_stow_ignore_opts | default('') }}
       -d "{{ devenv_target_repo_root }}/dotfiles"

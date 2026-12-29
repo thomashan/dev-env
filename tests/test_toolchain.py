@@ -31,6 +31,14 @@ def test_become_guard_stands_down_when_password_supplied() -> None:
     assert "BECOME_PASS_SUPPLIED" in marker, "a run that already supplied a become password must stand the guard down"
 
 
+def test_stow_is_resolved_by_absolute_path() -> None:
+    role = read(REPO_ROOT / "ansible/roles/dotfiles/tasks/main.yml")
+    assert "command -v stow" in role, "a PATH-less non-interactive shell must still find stow"
+    assert "/opt/homebrew/bin/stow" in role, "brew-installed stow lives outside the SSH PATH on macOS"
+    assert "{{ devenv_stow_path }} --delete" in role, "stow must run by resolved path, not by name"
+    assert "{{ devenv_stow_path }} --no-folding --restow" in role, "stow must run by resolved path, not by name"
+
+
 def test_choices_yml_is_fetched_from_the_managed_host() -> None:
     bootstrap = read(REPO_ROOT / "ansible/roles/bootstrap/tasks/main.yml")
     assert "ansible.builtin.fetch" in bootstrap, "choices.yml lives on the target and must travel back to the controller"
