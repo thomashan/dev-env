@@ -28,9 +28,19 @@
     path: "{{ devenv_home }}/.config/dev-env/choices.yml"
   register: devenv_choices_stat
 
-- name: Load choices.yml if present
+- name: Fetch choices.yml from the managed host
+  ansible.builtin.fetch:
+    src: "{{ devenv_home }}/.config/dev-env/choices.yml"
+    dest: "/tmp/dev-env-fetched/{{ inventory_hostname }}/choices.yml"
+    flat: true
+  check_mode: false
+  when: devenv_choices_stat.stat.exists
+
+# include_vars resolves file: on the controller, so a remote host's choices.yml
+# must travel back before it can be loaded; fetch keeps the YAML types intact.
+- name: Load the fetched choices.yml
   ansible.builtin.include_vars:
-    file: "{{ devenv_home }}/.config/dev-env/choices.yml"
+    file: "/tmp/dev-env-fetched/{{ inventory_hostname }}/choices.yml"
   when: devenv_choices_stat.stat.exists
 
 # Ownership drift and missing sudo credentials both surface mid-play in whichever
@@ -129,6 +139,7 @@
     - devenv_set_login_shell | bool or devenv_become_package_install | bool
     - devenv_sudo_probe.rc | default(1) != 0
     - ansible_become_pass is not defined
+    - lookup("env", "ANSIBLE_BECOME_PASS") | length == 0
     - lookup("env", "DEVENV_BECOME_PROMPT") | length == 0
 
 - name: Fail early on an unsupported package backend

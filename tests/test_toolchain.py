@@ -23,6 +23,50 @@ def test_fleet_inventory_example_is_public_and_real_inventory_is_ignored() -> No
     assert "ansible_host=" in example, "the example must show the SSH shape of a fleet host"
 
 
+def test_become_guard_stands_down_when_password_supplied() -> None:
+    bootstrap = read(REPO_ROOT / "ansible/roles/bootstrap/tasks/main.yml")
+    assert 'lookup("env", "ANSIBLE_BECOME_PASS")' in bootstrap, "the guard must stand down when the become password comes from the environment"
+    makefile = read(REPO_ROOT / "Makefile")
+    marker = next((line for line in makefile.splitlines() if line.startswith("export DEVENV_BECOME_PROMPT")), "")
+    assert "BECOME_PASS_SUPPLIED" in marker, "a run that already supplied a become password must stand the guard down"
+
+
+def test_stow_is_resolved_by_absolute_path() -> None:
+    role = read(REPO_ROOT / "ansible/roles/dotfiles/tasks/main.yml")
+    assert "command -v stow" in role, "a PATH-less non-interactive shell must still find stow"
+    assert "/opt/homebrew/bin/stow" in role, "brew-installed stow lives outside the SSH PATH on macOS"
+    assert "{{ devenv_stow_path }} --delete" in role, "stow must run by resolved path, not by name"
+    assert "{{ devenv_stow_path }} --no-folding --restow" in role, "stow must run by resolved path, not by name"
+    assert "ansible.builtin.shell:" in role, "the locator script needs shell semantics, not argv exec"
+
+
+def test_choices_yml_is_fetched_from_the_managed_host() -> None:
+    bootstrap = read(REPO_ROOT / "ansible/roles/bootstrap/tasks/main.yml")
+    assert "ansible.builtin.fetch" in bootstrap, "choices.yml lives on the target and must travel back to the controller"
+    assert 'file: "/tmp/dev-env-fetched/' in bootstrap, "include_vars must load the fetched copy, not the target path"
+    assert 'file: "{{ devenv_home }}/.config/dev-env/choices.yml"' not in bootstrap, "include_vars cannot read a target path on remote hosts"
+
+
+def test_remote_hosts_use_their_own_python_interpreter() -> None:
+    all_vars = read(REPO_ROOT / "ansible/group_vars/all.yml")
+    assert "ansible_connection == " in all_vars, "remote hosts must not be pinned to the controller's interpreter"
+    assert "/usr/bin/python3" in all_vars, "remote hosts need a target-side interpreter"
+
+
+def test_fleet_mode_stages_the_dotfiles_source_on_remote_hosts() -> None:
+    role = read(REPO_ROOT / "ansible/roles/dotfiles/tasks/main.yml")
+    assert "devenv_target_repo_root" in role, "target-side repo paths must resolve to the staged copy on remote hosts"
+    assert 'ansible_connection != "local"' in role, "staging must only happen for non-local connections"
+    assert "devenv_dotfiles_stage" in role, "the staging directory must come from the shared vars"
+    assert "Create the staging tree on remote managed hosts" in role, "copy does not create parent directories; the staging tree must exist first"
+    assert "realpath" not in role, "target paths must not be resolved on the controller: macOS autofs /home breaks it"
+    makefile = read(REPO_ROOT / "Makefile")
+    assert "converge-fleet:" in makefile, "the fleet run must be a first-class target"
+    assert '-i "$(DEVENV_FLEET_INVENTORY)"' in makefile, "the fleet target must pass the inventory explicitly"
+    all_vars = read(REPO_ROOT / "ansible/group_vars/all.yml")
+    assert "devenv_dotfiles_stage" in all_vars, "the staging directory must be declared in the shared vars"
+
+
 def test_makefile_configure_python_fallback() -> None:
     """Makefile configure target probes Conda python3 then falls back to host python3."""
     makefile = read(REPO_ROOT / "Makefile")
@@ -557,3 +601,130 @@ def test_makefile_check_and_bootstrap_verify_ansible_version() -> None:
     assert '[ -x "$(PB)" ] && "$(PB)" --version >/dev/null 2>&1' in check_target
     assert '[ -x "$(PB)" ] && "$(PB)" --version >/dev/null 2>&1' in bootstrap_target
     assert 'test -x "$(PB)" && "$(PB)" --version >/dev/null 2>&1' in bootstrap_target
+
+
+def _walk_strings(node):
+    if isinstance(node, str):
+        yield node
+    elif isinstance(node, dict):
+        for value in node.values():
+            yield from _walk_strings(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _walk_strings(value)
+
+
+def _walk_keyed(node, key=None):
+    if isinstance(node, dict):
+        for child_key, value in node.items():
+            yield child_key, value
+            yield from _walk_keyed(value, child_key)
+    elif isinstance(node, list):
+        for value in node:
+            if isinstance(value, str):
+                yield key, value
+            yield from _walk_keyed(value, key)
+
+
+RAW_EXPRESSION_KEYS = {"when", "that", "until", "changed_when", "failed_when"}
+
+
+def test_every_jinja_expression_in_the_repo_compiles() -> None:
+    import jinja2
+
+    env = jinja2.Environment()
+    docs = {}
+    for path in sorted((REPO_ROOT / "ansible").rglob("*.yml")):
+        docs[path] = yaml.safe_load(path.read_text())
+    for name in {
+        filter_name
+        for doc in docs.values()
+        for value in _walk_strings(doc)
+        for filter_name in re.findall(r"\|\s*([a-z_][a-z0-9_]*)", value)
+    }:
+        env.filters.setdefault(name, lambda *args, **kwargs: None)
+    for name in {
+        test_name
+        for doc in docs.values()
+        for value in _walk_strings(doc)
+        for test_name in re.findall(r"\bis\s+(?:not\s+)?([a-z_][a-z0-9_]*)", value)
+    }:
+        env.tests.setdefault(name, lambda *args, **kwargs: True)
+    for path, doc in docs.items():
+        for key, value in _walk_keyed(doc):
+            if key in RAW_EXPRESSION_KEYS and isinstance(value, str) and value.strip():
+                try:
+                    env.compile_expression(value)
+                except jinja2.TemplateSyntaxError as exc:
+                    pytest.fail(f"{path.relative_to(REPO_ROOT)} {key}: {exc}")
+        for value in _walk_strings(doc):
+            if "{{" in value or "{%" in value:
+                try:
+                    env.parse(value)
+                except jinja2.TemplateSyntaxError as exc:
+                    pytest.fail(f"{path.relative_to(REPO_ROOT)}: {exc}")
+
+
+def _walk_file_module_args(node):
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key in {"ansible.builtin.file", "file"} and isinstance(value, dict):
+                yield value
+            yield from _walk_file_module_args(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _walk_file_module_args(value)
+
+
+def test_shell_syntax_tasks_use_the_shell_module() -> None:
+    metacharacters = ("&&", "||", ";", "|", "$(", "`", ">", "<")
+    for path in sorted((REPO_ROOT / "ansible").rglob("*.yml")):
+        doc = yaml.safe_load(path.read_text())
+        for key, value in _walk_keyed(doc):
+            if key == "ansible.builtin.command" and isinstance(value, dict):
+                bare = re.sub(r"{{.*?}}", "", str(value.get("cmd", "")), flags=re.DOTALL)
+                bare = re.sub(r"\"[^\"]*\"", "", bare)
+                bare = re.sub(r"'[^']*'", "", bare)
+                hits = [m for m in metacharacters if m in bare]
+                assert not hits, (
+                    f"{path.relative_to(REPO_ROOT)}: command module with shell syntax"
+                    f" {hits} executes argv without a shell; use ansible.builtin.shell"
+                )
+
+
+def test_file_module_modes_are_octal_or_symbolic() -> None:
+    for path in sorted((REPO_ROOT / "ansible").rglob("*.yml")):
+        doc = yaml.safe_load(path.read_text())
+        for args in _walk_file_module_args(doc):
+            mode = args.get("mode")
+            if mode is None:
+                continue
+            assert re.fullmatch(r"[0-7]{4}|[ugoa]*[+-=][rwxXstugo]+", str(mode)), (
+                f"{path.relative_to(REPO_ROOT)}: the file module rejects mode {mode!r}"
+            )
+
+
+def test_realpath_resolves_only_controller_side_paths() -> None:
+    for path in sorted((REPO_ROOT / "ansible" / "roles").rglob("*.yml")):
+        for number, line in enumerate(path.read_text().splitlines(), 1):
+            if "| realpath" in line and "playbook_dir" not in line:
+                pytest.fail(
+                    f"{path.relative_to(REPO_ROOT)}:{number} resolves a managed-host"
+                    f" path on the controller: {line.strip()}"
+                )
+
+
+def test_controller_only_files_are_never_read_on_the_managed_host() -> None:
+    for path in sorted((REPO_ROOT / "ansible" / "roles").rglob("*.yml")):
+        doc = yaml.safe_load(path.read_text())
+        for key, value in _walk_keyed(doc):
+            if key == "ansible.builtin.slurp" and isinstance(value, dict):
+                assert "devenv_repo_root" not in str(value.get("src", "")), (
+                    f"{path.relative_to(REPO_ROOT)}: slurp reads on the managed host;"
+                    " repository files must come from the controller via lookup"
+                )
+            if key == "ansible.builtin.include_vars" and isinstance(value, dict):
+                assert "devenv_home" not in str(value.get("file", "")), (
+                    f"{path.relative_to(REPO_ROOT)}: include_vars resolves on the controller;"
+                    " fetch target-side files before loading them"
+                )

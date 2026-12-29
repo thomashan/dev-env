@@ -3,18 +3,55 @@
 # in devenv_links are touched, so ~/.config itself is never linked wholesale
 # and other apps' config is safe.
 
+- name: Resolve the repo root as seen by the managed host
+  ansible.builtin.set_fact:
+    devenv_target_repo_root: "{{ devenv_dotfiles_stage if ansible_connection != 'local' else devenv_repo_root }}"
+
+- name: Create the staging tree on remote managed hosts
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+  loop:
+    - "{{ devenv_dotfiles_stage }}/dotfiles"
+    - "{{ devenv_dotfiles_stage }}/ansible/roles/dotfiles/files"
+  when: ansible_connection != "local"
+
+- name: Stage the dotfiles source on remote managed hosts
+  ansible.builtin.copy:
+    src: "{{ devenv_repo_root }}/dotfiles/"
+    dest: "{{ devenv_dotfiles_stage }}/dotfiles/"
+    mode: preserve
+  when: ansible_connection != "local"
+
+- name: Stage the ghostty terminfo source on remote managed hosts
+  ansible.builtin.copy:
+    src: "{{ devenv_repo_root }}/ansible/roles/dotfiles/files/xterm-ghostty.terminfo"
+    dest: "{{ devenv_dotfiles_stage }}/ansible/roles/dotfiles/files/xterm-ghostty.terminfo"
+    mode: preserve
+  when: ansible_connection != "local"
+
 - name: Locate GNU Stow binary
-  ansible.builtin.command:
-    cmd: which stow
+  ansible.builtin.shell:
+    cmd: >-
+      command -v stow 2>/dev/null && exit 0;
+      for candidate in /opt/homebrew/bin/stow /usr/local/bin/stow; do
+        [ -x "$candidate" ] && echo "$candidate" && exit 0;
+      done;
+      exit 1
   register: devenv_stow_bin
   changed_when: false
   failed_when: false
   check_mode: false
 
+- name: Record the resolved stow path
+  ansible.builtin.set_fact:
+    devenv_stow_path: "{{ devenv_stow_bin.stdout | default('') | trim }}"
+
 - name: Assert GNU Stow is available
   ansible.builtin.assert:
     that:
       - devenv_stow_bin.rc == 0
+      - devenv_stow_path | length > 0
     fail_msg: >-
       GNU Stow was not found on PATH. stow is a hard prerequisite for dotfiles
       management. Please install stow via your package manager or run the packages role.
@@ -24,9 +61,9 @@
 - name: Unstow inactive variant packages
   ansible.builtin.command:
     cmd: >-
-      stow --delete -v
+      {{ devenv_stow_path }} --delete -v
       {{ '-n' if ansible_check_mode else '' }}
-      -d "{{ devenv_repo_root }}/dotfiles"
+      -d "{{ devenv_target_repo_root }}/dotfiles"
       -t "{{ devenv_home }}"
       {{ devenv_inactive_packages | join(' ') }}
   when:
@@ -72,7 +109,7 @@
 # destination or be silently half-managed, so the manifest must list files.
 - name: Inspect the repository sources
   ansible.builtin.stat:
-    path: "{{ devenv_repo_root }}/{{ item.src }}"
+    path: "{{ devenv_target_repo_root }}/{{ item.src }}"
   loop: "{{ devenv_links }}"
   loop_control:
     label: "{{ item.src }}"
@@ -149,8 +186,10 @@
     - item.stat.exists | default(false)
     - item.stat.islnk | default(false)
     - >-
-      (item.stat.lnk_source if (item.stat.lnk_source | default('')).startswith('/')
-       else (item.item.dest | dirname ~ '/' ~ (item.stat.lnk_source | default('')))) | realpath != (devenv_repo_root ~ '/' ~ item.item.src) | realpath
+      ((item.stat.lnk_source | default(''))
+       if (item.stat.lnk_source | default('')).startswith('/')
+       else ((item.item.dest | dirname) ~ '/' ~ (item.stat.lnk_source | default('')))
+      ) | normpath != ((devenv_target_repo_root ~ '/' ~ item.item.src) | normpath)
 
 - name: Inspect legacy tmux XDG symlink
   ansible.builtin.stat:
@@ -165,17 +204,20 @@
     - devenv_legacy_tmux_stat.stat.exists | default(false)
     - devenv_legacy_tmux_stat.stat.islnk | default(false)
     - >-
-      (((devenv_legacy_tmux_stat.stat.lnk_source if (devenv_legacy_tmux_stat.stat.lnk_source | default('')).startswith('/')
-        else (devenv_home ~ '/.config/tmux/' ~ (devenv_legacy_tmux_stat.stat.lnk_source | default('')))) | realpath).startswith(devenv_repo_root)) or
+      ( (devenv_legacy_tmux_stat.stat.lnk_source | default(''))
+        if (devenv_legacy_tmux_stat.stat.lnk_source | default('')).startswith('/')
+        else ((devenv_home ~ '/.config/tmux/' ~ (devenv_legacy_tmux_stat.stat.lnk_source | default(''))) | normpath)
+       ).startswith(devenv_target_repo_root)
+       or
       ('dotfiles/tmux/.config/tmux/tmux.conf' in (devenv_legacy_tmux_stat.stat.lnk_source | default('')))
 
 - name: Execute GNU Stow to link per-tool dotfiles packages
   ansible.builtin.command:
     cmd: >-
-      stow --no-folding --restow -v
+      {{ devenv_stow_path }} --no-folding --restow -v
       {{ '-n' if ansible_check_mode else '' }}
       {{ devenv_stow_ignore_opts | default('') }}
-      -d "{{ devenv_repo_root }}/dotfiles"
+      -d "{{ devenv_target_repo_root }}/dotfiles"
       -t "{{ devenv_home }}"
       {{ devenv_stow_packages | join(' ') }}
   when:
@@ -201,9 +243,13 @@
     that:
       - item.stat.islnk | default(false)
       - >-
-        (((item.stat.lnk_source if (item.stat.lnk_source | default('')).startswith('/')
-          else (item.item.dest | dirname ~ '/' ~ (item.stat.lnk_source | default('')))) | realpath).startswith(devenv_repo_root))
-    fail_msg: "{{ item.item.dest }} is not a symlink into {{ devenv_repo_root }}"
+        (
+          ((item.stat.lnk_source | default(''))
+           if (item.stat.lnk_source | default('')).startswith('/')
+           else ((item.item.dest | dirname) ~ '/' ~ (item.stat.lnk_source | default(''))))
+          | normpath
+        ).startswith(devenv_target_repo_root)
+    fail_msg: "{{ item.item.dest }} is not a symlink into {{ devenv_target_repo_root }}"
     quiet: true
   loop: "{{ devenv_link_check.results | default([], true) }}"
   loop_control:
@@ -244,7 +290,7 @@
   ansible.builtin.command:
     cmd: >-
       tic -x -o "{{ devenv_home }}/.terminfo"
-      "{{ devenv_repo_root }}/ansible/roles/dotfiles/files/xterm-ghostty.terminfo"
+      "{{ devenv_target_repo_root }}/ansible/roles/dotfiles/files/xterm-ghostty.terminfo"
   changed_when: true
   when:
     - devenv_ghostty_terminfo_check.rc != 0

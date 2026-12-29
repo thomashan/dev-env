@@ -53,9 +53,11 @@ This sequentially executes:
 4. `make converge`: Executes Ansible playbook convergence (`brew` on macOS, `apt` on Linux).
 
 For several machines, copy `ansible/inventory/fleet.ini.example` to `ansible/inventory/fleet.ini` — gitignored, because
-real hostnames and machine data must never enter this public repo — and run
-`ANSIBLE_INVENTORY=ansible/inventory/fleet.ini make converge`; add `ANSIBLE_EXTRA="--limit <host>"` to converge a
-subset. The committed `localhost.ini` keeps single-host runs unchanged.
+real hostnames and machine data must never enter this public repo — and run `make converge-fleet` from any one machine:
+the play then runs over SSH across the whole fleet and the targets need no checkout, only python3 and SSH access. The
+dotfiles source is staged onto each target automatically. Add `ANSIBLE_EXTRA="--limit <host>"` to converge a subset or
+override the inventory with `DEVENV_FLEET_INVENTORY=<path>`. The committed `localhost.ini` keeps single-host runs
+unchanged.
 
 When sudo demands a password, a terminal run of `make converge` or `make check-mode` prompts for the become password
 automatically, so sudo timestamps expiring mid-play cannot kill privileged tasks (login-shell registration in
