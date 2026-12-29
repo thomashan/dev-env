@@ -12,6 +12,17 @@ from .conftest import REPO_ROOT, read, role_task_files
 pytestmark = pytest.mark.manifest
 
 
+def test_fleet_inventory_example_is_public_and_real_inventory_is_ignored() -> None:
+    gitignore = read(REPO_ROOT / ".gitignore")
+    assert "ansible/inventory/*" in gitignore, "real inventories must stay out of this public repo"
+    assert "!ansible/inventory/localhost.ini" in gitignore, "the default single-host inventory stays committed"
+    assert "!ansible/inventory/fleet.ini.example" in gitignore, "the public example stays committed"
+    assert "ansible/host_vars/*" in gitignore, "machine-specific overrides must stay out too"
+    example = read(REPO_ROOT / "ansible/inventory/fleet.ini.example")
+    assert "fleet.ini" in example, "the example must name the gitignored copy it is for"
+    assert "ansible_host=" in example, "the example must show the SSH shape of a fleet host"
+
+
 def test_makefile_configure_python_fallback() -> None:
     """Makefile configure target probes Conda python3 then falls back to host python3."""
     makefile = read(REPO_ROOT / "Makefile")
