@@ -635,13 +635,20 @@ def test_every_jinja_expression_in_the_repo_compiles() -> None:
     docs = {}
     for path in sorted((REPO_ROOT / "ansible").rglob("*.yml")):
         docs[path] = yaml.safe_load(path.read_text())
-    for name in set(
+    for name in {
         filter_name
         for doc in docs.values()
         for value in _walk_strings(doc)
         for filter_name in re.findall(r"\|\s*([a-z_][a-z0-9_]*)", value)
-    ):
+    }:
         env.filters.setdefault(name, lambda *args, **kwargs: None)
+    for name in {
+        test_name
+        for doc in docs.values()
+        for value in _walk_strings(doc)
+        for test_name in re.findall(r"\bis\s+(?:not\s+)?([a-z_][a-z0-9_]*)", value)
+    }:
+        env.tests.setdefault(name, lambda *args, **kwargs: True)
     for path, doc in docs.items():
         for key, value in _walk_keyed(doc):
             if key in RAW_EXPRESSION_KEYS and isinstance(value, str) and value.strip():
