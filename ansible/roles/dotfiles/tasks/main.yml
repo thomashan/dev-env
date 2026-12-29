@@ -33,10 +33,11 @@
 - name: Locate GNU Stow binary
   ansible.builtin.command:
     cmd: >-
-      p="$(command -v stow 2>/dev/null || true)";
-      [ -n "$p" ] || p="$(ls /opt/homebrew/bin/stow /usr/local/bin/stow 2>/dev/null | head -n 1 || true)";
-      [ -n "$p" ] || exit 1;
-      echo "$p"
+      command -v stow 2>/dev/null && exit 0;
+      for candidate in /opt/homebrew/bin/stow /usr/local/bin/stow; do
+        [ -x "$candidate" ] && echo "$candidate" && exit 0;
+      done;
+      exit 1
     expand_argument_vars: false
   register: devenv_stow_bin
   changed_when: false
@@ -186,9 +187,11 @@
     - item.stat.exists | default(false)
     - item.stat.islnk | default(false)
     - >-
-      (((item.stat.lnk_source | default('')) if (item.stat.lnk_source | default('')).startswith('/')
-        else ((item.item.dest | dirname ~ '/' ~ (item.stat.lnk_source | default(''))) | normpath)))
-       != ((devenv_target_repo_root ~ '/' ~ item.item.src) | normpath))
+      ((item.stat.lnk_source | default(''))
+       if (item.stat.lnk_source | default('')).startswith('/')
+       else ((item.item.dest | dirname) ~ '/' ~ (item.stat.lnk_source | default('')))
+      ) | normpath != ((devenv_target_repo_root ~ '/' ~ item.item.src) | normpath)
+      )
 
 - name: Inspect legacy tmux XDG symlink
   ansible.builtin.stat:
@@ -203,8 +206,11 @@
     - devenv_legacy_tmux_stat.stat.exists | default(false)
     - devenv_legacy_tmux_stat.stat.islnk | default(false)
     - >-
-      (((devenv_legacy_tmux_stat.stat.lnk_source if (devenv_legacy_tmux_stat.stat.lnk_source | default('')).startswith('/')
-        else ((devenv_home ~ '/.config/tmux/' ~ (devenv_legacy_tmux_stat.stat.lnk_source | default(''))) | normpath)).startswith(devenv_target_repo_root)) or
+      ( (devenv_legacy_tmux_stat.stat.lnk_source | default(''))
+        if (devenv_legacy_tmux_stat.stat.lnk_source | default('')).startswith('/')
+        else ((devenv_home ~ '/.config/tmux/' ~ (devenv_legacy_tmux_stat.stat.lnk_source | default(''))) | normpath)
+       ).startswith(devenv_target_repo_root)
+       or
       ('dotfiles/tmux/.config/tmux/tmux.conf' in (devenv_legacy_tmux_stat.stat.lnk_source | default('')))
 
 - name: Execute GNU Stow to link per-tool dotfiles packages

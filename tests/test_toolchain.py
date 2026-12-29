@@ -600,3 +600,61 @@ def test_makefile_check_and_bootstrap_verify_ansible_version() -> None:
     assert '[ -x "$(PB)" ] && "$(PB)" --version >/dev/null 2>&1' in check_target
     assert '[ -x "$(PB)" ] && "$(PB)" --version >/dev/null 2>&1' in bootstrap_target
     assert 'test -x "$(PB)" && "$(PB)" --version >/dev/null 2>&1' in bootstrap_target
+
+
+def _walk_strings(node):
+    if isinstance(node, str):
+        yield node
+    elif isinstance(node, dict):
+        for value in node.values():
+            yield from _walk_strings(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _walk_strings(value)
+
+
+def test_every_jinja_expression_in_the_repo_compiles() -> None:
+    import jinja2
+
+    env = jinja2.Environment()
+    for path in sorted((REPO_ROOT / "ansible").rglob("*.yml")):
+        doc = yaml.safe_load(path.read_text())
+        for value in _walk_strings(doc):
+            if "{{" in value or "{%" in value:
+                try:
+                    env.parse(value)
+                except jinja2.TemplateSyntaxError as exc:
+                    pytest.fail(f"{path.relative_to(REPO_ROOT)}: {exc}")
+
+
+def _walk_file_module_args(node):
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key in {"ansible.builtin.file", "file"} and isinstance(value, dict):
+                yield value
+            yield from _walk_file_module_args(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _walk_file_module_args(value)
+
+
+def test_file_module_modes_are_octal_or_symbolic() -> None:
+    for path in sorted((REPO_ROOT / "ansible").rglob("*.yml")):
+        doc = yaml.safe_load(path.read_text())
+        for args in _walk_file_module_args(doc):
+            mode = args.get("mode")
+            if mode is None:
+                continue
+            assert re.fullmatch(r"[0-7]{4}|[ugoa]*[+-=][rwxXstugo]+", str(mode)), (
+                f"{path.relative_to(REPO_ROOT)}: the file module rejects mode {mode!r}"
+            )
+
+
+def test_realpath_resolves_only_controller_side_paths() -> None:
+    for path in sorted((REPO_ROOT / "ansible" / "roles").rglob("*.yml")):
+        for number, line in enumerate(path.read_text().splitlines(), 1):
+            if "| realpath" in line and "playbook_dir" not in line:
+                pytest.fail(
+                    f"{path.relative_to(REPO_ROOT)}:{number} resolves a managed-host"
+                    f" path on the controller: {line.strip()}"
+                )
